@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -196,6 +197,11 @@ private fun Kitchen(
             modifier = modifier.fillMaxWidth(),
             factory = { context ->
                 WebView(context).apply {
+                    // بلا هذا، الصفحة تاخو ارتفاع صفر وما يظهر شي
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
                     settings.javaScriptEnabled = true
                     settings.textZoom = 100
                     addJavascriptInterface(bridge, "Android")
