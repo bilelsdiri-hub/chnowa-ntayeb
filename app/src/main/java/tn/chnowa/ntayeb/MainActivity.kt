@@ -89,6 +89,7 @@ private fun App(load: (String) -> Set<String>, store: (String, Set<String>) -> U
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var cuisine by rememberSaveable { mutableStateOf<String?>(null) }
     var appliance by rememberSaveable { mutableStateOf<String?>(null) }
+    var resets by remember { mutableStateOf(0) }
     fun update(value: Set<String>) {
         selected = value
         store("selected", value)
@@ -127,14 +128,20 @@ private fun App(load: (String) -> Set<String>, store: (String, Set<String>) -> U
                     screen == "favorites" -> Favorites(favorites) { opened = it }
                     screen == "shopping" -> Shopping(shopping) { updateShopping(it) }
                     else -> Column {
-                        Kitchen(selected, dark, ::update, ::suggest, Modifier.weight(1f))
+                        Kitchen(selected, dark, resets, ::update, ::suggest, Modifier.weight(1f))
                         Button(
                             onClick = { suggest(null) },
                             enabled = selected.isNotEmpty(),
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                         ) { Text("✨ اقترح عليّا (${selected.size})") }
                         if (selected.isNotEmpty()) {
-                            TextButton(onClick = { update(emptySet()) }, modifier = Modifier.fillMaxWidth()) {
+                            TextButton(
+                                onClick = {
+                                    update(emptySet())
+                                    resets++
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
                                 Text("فرّغ الطاولة")
                             }
                         }
@@ -168,6 +175,7 @@ private fun App(load: (String) -> Set<String>, store: (String, Set<String>) -> U
 private fun Kitchen(
     selected: Set<String>,
     dark: Boolean,
+    resets: Int,
     update: (Set<String>) -> Unit,
     cook: (String) -> Unit,
     modifier: Modifier,
@@ -183,7 +191,7 @@ private fun Kitchen(
     bridge.onToggle = { update(if (it in selected) selected - it else selected + it) }
     bridge.onCook = cook
     // كي تتفرّغ الطاولة من برّا الصفحة، نعاودو نحمّلوها
-    key(selected.isEmpty(), dark) {
+    key(resets, dark) {
         AndroidView(
             modifier = modifier.fillMaxWidth(),
             factory = { context ->
