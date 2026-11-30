@@ -7,10 +7,12 @@ import org.junit.Test
 class DataTest {
     @Test fun everyRecipeIsConsistent() {
         val known = categories.flatMap { it.ingredients }.toSet()
-        assertEquals(10, recipes.size)
+        assertEquals(31, recipes.size)
+        assertEquals(recipes.size, recipes.map { it.name }.toSet().size)
         recipes.forEach {
             assertEquals(it.name, it.needs.size, it.quantities.size)
             assertTrue(it.name, known.containsAll(it.needs))
+            assertTrue(it.name, it.cuisine in cuisineFlags)
         }
     }
 
