@@ -37,6 +37,10 @@ val ingredientIcons = mapOf(
     "دجاج" to "🍗", "لحم علوش" to "🥩", "لحم مفروم" to "🥩", "مرقاز" to "🌭", "حوت" to "🐟", "قمبري" to "🦐", "تن" to "🐟",
     "عظم" to "🥚", "جبن" to "🧀", "حليب" to "🥛", "زبدة" to "🧈",
     "مقرونة" to "🍝", "روز" to "🍚", "خبز" to "🥖", "هريسة" to "🌶️", "زيتون" to "🫒", "عسل" to "🍯", "فلفل أحمر" to "🌶️",
+    "قرع أخضر" to "🥒", "برقوق مجفف" to "🫐", "ياغرت" to "🥣", "كسكسي" to "🍛", "حمص" to "🫘", "عدس" to "🫘",
+    "فول" to "🫛", "فرينة" to "🌾", "ورقة ملسوقة" to "🫓", "طماطم معجون" to "🥫", "لوز" to "🌰", "طحينة" to "🥜",
+    "صوصة صوجا" to "🍶", "تابل وكروية" to "🧂", "كمون" to "🧂", "كركم" to "🟡", "فلفل أكحل" to "⚫",
+    "قرفة" to "🪵", "زعتر" to "🌿", "زنجبيل" to "🫚", "كاري" to "🍛", "زعفران" to "🌺",
 )
 
 val cuisineFlags = mapOf(
@@ -303,4 +307,36 @@ val recipes = listOf(
         listOf("قلّي العظم ونحيه.", "قلّي الخضرة على نار قوية.", "زيد الروز والصوجا.", "رجّع العظم وخلّط."),
         "الصين",
     ),
+    Recipe(
+        "عظم في الكاس بالميكروويف", 5, 1,
+        listOf("عظم", "طماطم", "جبن"),
+        listOf("2 عظمات", "نص طماطم", "شوية"),
+        listOf("اخفق العظم في كاس يصلح للميكروويف.", "زيد الطماطم المقصوصة والجبن والملح.", "سخّن دقيقة، حرّك، وزيد 30 ثانية حتى يطيب العظم الكل."),
+        "فرنسا",
+    ),
+    Recipe(
+        "بطاطا بالجبن في الميكروويف", 15, 2,
+        listOf("بطاطا", "جبن", "زبدة"),
+        listOf("2 بطاطا", "50 غ", "مغرفة"),
+        listOf("اغسل البطاطا وانقبها بالفرشيطة.", "طيّبها في الميكروويف 8 دقايق ولا حتى ترطاب.", "شقها وزيد الزبدة والجبن."),
+        "فرنسا",
+    ),
 )
+
+private val microRecipes = setOf("عظم في الكاس بالميكروويف", "بطاطا بالجبن في الميكروويف")
+private val ovenRecipes = setOf("بيتزا مارغريتا", "غراتان بطاطا", "إمام بايلدي", "سلطة مشوية")
+private val coldRecipes = setOf("سلطة تونسية", "سلطة يونانية", "حمّص بالطحينة", "غواكامولي")
+
+/** وين تتطيّب الوصفة: stove أو oven أو micro أو cold. */
+fun applianceOf(recipe: Recipe): String = when (recipe.name) {
+    in microRecipes -> "micro"
+    in ovenRecipes -> "oven"
+    in coldRecipes -> "cold"
+    else -> "stove"
+}
+
+private val cupboardExtras = listOf("بصل", "ثوم", "بطاطا")
+private val cupboardCategories = categories.takeLast(2)
+
+val cupboardItems = cupboardExtras + cupboardCategories.flatMap { it.ingredients }
+val fridgeItems = categories.dropLast(2).flatMap { it.ingredients } - cupboardExtras.toSet()

@@ -2,6 +2,14 @@ package tn.chnowa.ntayeb
 
 import android.content.Context
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.viewinterop.AndroidView
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -29,6 +37,18 @@ private val Red = Color(0xFFC0392B)
 private val Orange = Color(0xFFE67E22)
 private val Cream = Color(0xFFFFF8F0)
 private val Green = Color(0xFF2E7D32)
+private val darkColors = darkColorScheme(
+    primary = Color(0xFFFF8A75),
+    onPrimary = Color(0xFF4A0A00),
+    secondaryContainer = Color(0xFF6B3A12),
+    onSecondaryContainer = Color(0xFFFFDCC2),
+)
+
+private val darkCategoryColors = listOf(
+    Color(0xFF1E3320), Color(0xFF36320F), Color(0xFF3B2023),
+    Color(0xFF17293A), Color(0xFF3A2A14), Color(0xFF2D1F33),
+)
+
 private val categoryColors = listOf(
     Color(0xFFE8F5E9), Color(0xFFFFF9C4), Color(0xFFFFEBEE),
     Color(0xFFE3F2FD), Color(0xFFFFF3E0), Color(0xFFF3E5F5),
@@ -47,11 +67,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("frigo", Context.MODE_PRIVATE)
-        val saved = prefs.getStringSet("selected", emptySet()).orEmpty().toSet()
+        fun load(key: String) = prefs.getStringSet(key, emptySet()).orEmpty().toSet()
+        fun store(key: String, value: Set<String>) = prefs.edit().putStringSet(key, value).apply()
         setContent {
+            val dark = isSystemInDarkTheme()
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MaterialTheme(colorScheme = appColors) {
-                    App(saved) { prefs.edit().putStringSet("selected", it).apply() }
+                MaterialTheme(colorScheme = if (dark) darkColors else appColors) {
+                    App(::load, ::store, dark)
                 }
             }
         }
@@ -59,27 +81,160 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun App(saved: Set<String>, save: (Set<String>) -> Unit) {
-    var selected by remember { mutableStateOf(saved) }
-    var showResults by rememberSaveable { mutableStateOf(false) }
+private fun App(load: (String) -> Set<String>, store: (String, Set<String>) -> Unit, dark: Boolean) {
+    var selected by remember { mutableStateOf(load("selected")) }
+    var favorites by remember { mutableStateOf(load("favorites")) }
+    var shopping by remember { mutableStateOf(load("shopping")) }
+    var screen by rememberSaveable { mutableStateOf("kitchen") }
     var opened by rememberSaveable { mutableStateOf<String?>(null) }
     var cuisine by rememberSaveable { mutableStateOf<String?>(null) }
+    var appliance by rememberSaveable { mutableStateOf<String?>(null) }
     fun update(value: Set<String>) {
         selected = value
-        save(value)
+        store("selected", value)
+    }
+    fun updateShopping(value: Set<String>) {
+        shopping = value
+        store("shopping", value)
+    }
+    fun suggest(kind: String?) {
+        appliance = kind
+        cuisine = null
+        screen = "results"
     }
 
-    BackHandler(enabled = showResults || opened != null) {
-        if (opened != null) opened = null else showResults = false
+    BackHandler(enabled = screen != "kitchen" || opened != null) {
+        if (opened != null) opened = null else screen = "kitchen"
     }
 
     Surface(Modifier.fillMaxSize()) {
-        Box(Modifier.safeDrawingPadding()) {
-            val recipe = recipes.firstOrNull { it.name == opened }
-            when {
-                recipe != null -> RecipeScreen(recipe, selected)
-                showResults -> Results(selected, cuisine, { cuisine = it }) { opened = it }
-                else -> Pantry(selected, ::update) { showResults = true }
+        Column(Modifier.safeDrawingPadding()) {
+            Box(Modifier.weight(1f)) {
+                val recipe = recipes.firstOrNull { it.name == opened }
+                when {
+                    recipe != null -> RecipeScreen(
+                        recipe, selected,
+                        favorite = recipe.name in favorites,
+                        toggleFavorite = {
+                            favorites = if (recipe.name in favorites) favorites - recipe.name else favorites + recipe.name
+                            store("favorites", favorites)
+                        },
+                        shopping = shopping,
+                        addToShopping = { updateShopping(shopping + it) },
+                    )
+                    screen == "list" -> Pantry(selected, ::update, dark) { suggest(null) }
+                    screen == "results" -> Results(selected, cuisine, appliance, { cuisine = it }) { opened = it }
+                    screen == "favorites" -> Favorites(favorites) { opened = it }
+                    screen == "shopping" -> Shopping(shopping) { updateShopping(it) }
+                    else -> Column {
+                        Kitchen(selected, dark, ::update, ::suggest, Modifier.weight(1f))
+                        Button(
+                            onClick = { suggest(null) },
+                            enabled = selected.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                        ) { Text("✨ اقترح عليّا (${selected.size})") }
+                        if (selected.isNotEmpty()) {
+                            TextButton(onClick = { update(emptySet()) }, modifier = Modifier.fillMaxWidth()) {
+                                Text("فرّغ الطاولة")
+                            }
+                        }
+                    }
+                }
+            }
+            NavigationBar {
+                listOf(
+                    Triple("kitchen", "🍳", "الكوجينة"),
+                    Triple("list", "📋", "القايمة"),
+                    Triple("favorites", "⭐", "المفضّلة"),
+                    Triple("shopping", "🛒", "القضية"),
+                ).forEach { (key, icon, label) ->
+                    NavigationBarItem(
+                        selected = screen == key,
+                        onClick = {
+                            screen = key
+                            opened = null
+                        },
+                        icon = { Text(icon, fontSize = 20.sp) },
+                        label = { Text(label) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** الكوجينة 3D: صفحة محلية داخل التطبيق، بلا إنترنت. */
+@Composable
+private fun Kitchen(
+    selected: Set<String>,
+    dark: Boolean,
+    update: (Set<String>) -> Unit,
+    cook: (String) -> Unit,
+    modifier: Modifier,
+) {
+    val bridge = remember { KitchenBridge() }
+    bridge.json = JSONObject()
+        .put("fridge", JSONArray(fridgeItems))
+        .put("cupboard", JSONArray(cupboardItems))
+        .put("icons", JSONObject(ingredientIcons))
+        .put("selected", JSONArray(selected.toList()))
+        .put("dark", dark)
+        .toString()
+    bridge.onToggle = { update(if (it in selected) selected - it else selected + it) }
+    bridge.onCook = cook
+    // كي تتفرّغ الطاولة من برّا الصفحة، نعاودو نحمّلوها
+    key(selected.isEmpty(), dark) {
+        AndroidView(
+            modifier = modifier.fillMaxWidth(),
+            factory = { context ->
+                WebView(context).apply {
+                    settings.javaScriptEnabled = true
+                    settings.textZoom = 100
+                    addJavascriptInterface(bridge, "Android")
+                    loadUrl("file:///android_asset/kitchen.html")
+                }
+            },
+            onRelease = { it.destroy() },
+        )
+    }
+}
+
+private class KitchenBridge {
+    @Volatile var json = "{}"
+    var onToggle: (String) -> Unit = {}
+    var onCook: (String) -> Unit = {}
+    private val main = Handler(Looper.getMainLooper())
+
+    @JavascriptInterface fun data(): String = json
+    @JavascriptInterface fun toggle(name: String) { main.post { onToggle(name) } }
+    @JavascriptInterface fun cook(kind: String) { main.post { onCook(kind) } }
+}
+
+@Composable
+private fun Favorites(favorites: Set<String>, open: (String) -> Unit) {
+    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { Header("⭐ المفضّلة", "${favorites.size} وصفة") }
+        if (favorites.isEmpty()) item { Text("حل وصفة وانزل على النجمة باش تزيدها هنا.") }
+        items(recipes.filter { it.name in favorites }) { recipe ->
+            Card(onClick = { open(recipe.name) }, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    "${cuisineFlags[recipe.cuisine].orEmpty()}  ${recipe.name}",
+                    Modifier.padding(18.dp),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Shopping(shopping: Set<String>, update: (Set<String>) -> Unit) {
+    LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item { Header("🛒 القضية", "انزل على الحاجة كي تشريها") }
+        if (shopping.isEmpty()) item { Text("القايمة فارغة.") }
+        items(shopping.sorted()) { name ->
+            Card(onClick = { update(shopping - name) }, modifier = Modifier.fillMaxWidth()) {
+                Text("⬜  ${ingredientIcons[name].orEmpty()} $name", Modifier.padding(16.dp))
             }
         }
     }
@@ -103,10 +258,10 @@ private fun Header(title: String, subtitle: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Pantry(selected: Set<String>, update: (Set<String>) -> Unit, search: () -> Unit) {
+private fun Pantry(selected: Set<String>, update: (Set<String>) -> Unit, dark: Boolean, search: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     val shown = categories.mapIndexed { index, category ->
-        Triple(category, categoryColors[index % categoryColors.size],
+        Triple(category, (if (dark) darkCategoryColors else categoryColors)[index % categoryColors.size],
             category.ingredients.filter { it.contains(query.trim()) })
     }.filter { it.third.isNotEmpty() }
 
@@ -166,15 +321,24 @@ private fun Pantry(selected: Set<String>, update: (Set<String>) -> Unit, search:
 private fun Results(
     selected: Set<String>,
     cuisine: String?,
+    appliance: String?,
     choose: (String?) -> Unit,
     open: (String) -> Unit,
 ) {
-    val matches = findMatches(selected, recipes.filter { cuisine == null || it.cuisine == cuisine })
+    val matches = findMatches(selected, recipes.filter {
+        (cuisine == null || it.cuisine == cuisine) && (appliance == null || applianceOf(it) == appliance)
+    })
+    val title = when (appliance) {
+        "stove" -> "🔥 على الڨاز"
+        "oven" -> "♨️ في الفور"
+        "micro" -> "📻 في الميكروويف"
+        else -> "الماكلة المقترحة"
+    }
     LazyColumn(
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Header("الماكلة المقترحة", "${matches.size} وصفة") }
+        item { Header(title, "${matches.size} وصفة") }
         item {
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
@@ -192,7 +356,7 @@ private fun Results(
             val have = recipe.needs.size - match.missing.size
             Card(
                 onClick = { open(recipe.name) },
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -211,7 +375,7 @@ private fun Results(
                         Text(
                             if (match.missing.isEmpty()) "✅ عندك كل شي"
                             else "ناقصك: ${match.missing.joinToString("، ")}",
-                            color = if (match.missing.isEmpty()) Green else Color(0xFF8D4A00),
+                            color = if (match.missing.isEmpty()) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
@@ -223,19 +387,27 @@ private fun Results(
 @Composable
 private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, color = Red, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(title, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             content()
         }
     }
 }
 
 @Composable
-private fun RecipeScreen(recipe: Recipe, selected: Set<String>) {
+private fun RecipeScreen(
+    recipe: Recipe,
+    selected: Set<String>,
+    favorite: Boolean,
+    toggleFavorite: () -> Unit,
+    shopping: Set<String>,
+    addToShopping: (List<String>) -> Unit,
+) {
+    val missing = recipe.needs.filterNot { it in selected }
     LazyColumn(
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -247,9 +419,20 @@ private fun RecipeScreen(recipe: Recipe, selected: Set<String>) {
             )
         }
         item {
+            OutlinedButton(onClick = toggleFavorite, modifier = Modifier.fillMaxWidth()) {
+                Text(if (favorite) "★ في المفضّلة" else "☆ زيدها للمفضّلة")
+            }
+        }
+        item {
             Section("🛒 المقادير") {
                 recipe.needs.zip(recipe.quantities).forEach { (name, quantity) ->
                     Text("${if (name in selected) "✅" else "⬜"} $name: $quantity")
+                }
+                if (missing.isNotEmpty()) {
+                    val added = shopping.containsAll(missing)
+                    Button(onClick = { addToShopping(missing) }, enabled = !added) {
+                        Text(if (added) "✓ تزادو للقضية" else "🛒 زيد الناقص للقضية")
+                    }
                 }
             }
         }

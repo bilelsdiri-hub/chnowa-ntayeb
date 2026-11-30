@@ -7,7 +7,7 @@ import org.junit.Test
 class DataTest {
     @Test fun everyRecipeIsConsistent() {
         val known = categories.flatMap { it.ingredients }.toSet()
-        assertEquals(31, recipes.size)
+        assertEquals(33, recipes.size)
         assertEquals(recipes.size, recipes.map { it.name }.toSet().size)
         recipes.forEach {
             assertEquals(it.name, it.needs.size, it.quantities.size)
@@ -21,6 +21,17 @@ class DataTest {
         val first = findMatches(salad.needs.toSet(), recipes).first()
         assertEquals(salad, first.recipe)
         assertTrue(first.missing.isEmpty())
+    }
+
+    @Test fun kitchenHoldsEveryIngredientOnce() {
+        val all = categories.flatMap { it.ingredients }
+        assertEquals(all.sorted(), (fridgeItems + cupboardItems).sorted())
+    }
+
+    @Test fun everyApplianceHasRecipes() {
+        listOf("stove", "oven", "micro").forEach { kind ->
+            assertTrue(kind, recipes.any { applianceOf(it) == kind })
+        }
     }
 
     @Test fun nothingSelectedGivesNothing() {

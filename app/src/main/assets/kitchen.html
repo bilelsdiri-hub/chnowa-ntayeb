@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;font-family:sans-serif}
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;background:#f6e7d3;color:#3a2a1c}
+button{border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+#stage{flex:1;min-height:0;position:relative;perspective:900px}
+#room,#closeup{position:absolute;inset:0}
+#room{display:flex;flex-direction:column;justify-content:flex-end;
+ background:linear-gradient(#f6e7d3 0 74%,#b98a5c 74%,#8d6139)}
+.hint{position:absolute;top:8px;width:100%;text-align:center;font-size:14px}
+.row{display:flex;gap:26px;justify-content:center;align-items:flex-end;padding:0 22px;transform-style:preserve-3d}
+.tall{height:46%;margin-bottom:5%}
+.low{height:27%;margin-bottom:7%;gap:18px}
+/* علبة ثلاثية الأبعاد: واجهة + سقف + جنب */
+.box{position:relative;flex:1;height:100%;border-radius:4px;background:var(--c);box-shadow:0 14px 14px -6px #0006}
+.box::before{content:"";position:absolute;left:0;bottom:100%;width:100%;height:14px;background:var(--c);filter:brightness(1.18);transform-origin:bottom;transform:skewX(-45deg)}
+.box::after{content:"";position:absolute;top:0;right:100%;height:100%;width:14px;background:var(--c);filter:brightness(.72);transform-origin:right;transform:skewY(45deg)}
+.box b{position:absolute;left:0;bottom:4px;width:100%;text-align:center;font-size:14px}
+#fridge{--c:#dfe6ea}
+#fridge i{position:absolute;left:10%;width:6px;height:22%;background:#8b979e;border-radius:3px}
+#fridge hr{position:absolute;top:34%;width:100%;border:1px solid #a9b4ba}
+#cupboard{--c:#a9713f;color:#fff}
+.leaf{position:absolute;top:6%;bottom:14%;width:44%;border:3px solid #7d4f29;border-radius:3px}
+.leaf::after{content:"";position:absolute;top:48%;width:8px;height:8px;border-radius:50%;background:#f3d58a}
+.l1{right:4%}.l1::after{left:6px}.l2{left:4%}.l2::after{right:6px}
+.low .box{--c:#cfd3d6;height:100%}
+.burners{position:absolute;top:7%;width:100%;display:flex;justify-content:space-evenly}
+.burners span{width:30%;aspect-ratio:2.2;border-radius:50%;border:4px solid #333;background:#666}
+.window{position:absolute;top:30%;bottom:24%;left:10%;right:10%;border-radius:6px;border:4px solid #555;background:linear-gradient(135deg,#222 40%,#667,#222 60%)}
+#micro .window{top:16%;bottom:30%;right:32%}
+.keys{position:absolute;right:8%;top:18%;width:18%;font-size:10px;line-height:1.3;text-align:center;color:#333}
+.low b{color:#222}
+#closeup{display:none;padding:10px;flex-direction:column}
+#closeup.on{display:flex}
+#closeup header{display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;font-size:18px;font-weight:bold}
+#back{background:#c0392b;color:#fff;border-radius:20px;padding:8px 16px;font-size:15px}
+#cabinet{flex:1;min-height:0;position:relative;perspective:1000px}
+#inside{position:absolute;inset:0;overflow-y:auto;border:8px solid #cfd8dc;border-radius:10px;background:#f4fbff;padding:6px;box-shadow:inset 0 0 30px #7aa7c066}
+.wood #inside{border-color:#8a5a30;background:#e9c99c;box-shadow:inset 0 0 30px #5a371866}
+.shelf{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px 0;border-bottom:6px solid #b7d3e0}
+.wood .shelf{border-color:#8a5a30}
+.item{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-height:66px;border-radius:12px;padding:4px 2px;font-size:12px;color:#222}
+.item span{font-size:30px;line-height:1.2}
+.item.on{background:#2e7d32;color:#fff;transform:scale(.94)}
+.door{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,#eef3f5,#c3ced4);border:2px solid #90a0a8;transition:transform .9s ease-in-out,opacity .3s .8s;pointer-events:none}
+.wood .door{background:linear-gradient(90deg,#b57a45,#8a5a30);border-color:#5e3a1c}
+.door.a{left:0;width:100%;transform-origin:left}
+.wood .door.a{width:50%}
+.door.b{display:none;right:0;width:50%;transform-origin:right}
+.wood .door.b{display:block}
+.open .door{opacity:0}
+.open .door.a{transform:rotateY(-105deg)}
+.open .door.b{transform:rotateY(105deg)}
+#table{padding:0 12px 8px;background:#8d6139;perspective:500px}
+#top{height:104px;overflow-y:auto;display:flex;flex-wrap:wrap;align-content:flex-start;justify-content:center;gap:4px;padding:8px;border-radius:8px;background:repeating-linear-gradient(90deg,#d9a766 0 38px,#c99655 38px 40px);border-bottom:10px solid #7a4d27;transform:rotateX(14deg);transform-origin:bottom}
+#top button{background:#fffdf8;border-radius:50%;width:46px;height:46px;font-size:24px;box-shadow:0 5px 4px #0005;color:#222}
+#top button.word{font-size:10px}
+#top p{align-self:center;font-size:14px;color:#3a2a1c}
+body.dark{background:#241c17;color:#f3e6d6}
+.dark #room{background:linear-gradient(#2e241d 0 74%,#4a3524 74%,#2b1e14);}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="room">
+    <p class="hint">حل الثلاجة ولا الخزانة، وكي تكمّل اختار وين تطيّب</p>
+    <div class="row tall">
+      <button class="box" id="fridge" aria-label="الثلاجة"><hr><i style="top:9%"></i><i style="top:42%"></i><b>الثلاجة</b></button>
+      <button class="box" id="cupboard" aria-label="الخزانة"><span class="leaf l1"></span><span class="leaf l2"></span><b>الخزانة</b></button>
+    </div>
+    <div class="row low">
+      <button class="box" data-cook="stove"><span class="burners"><span></span><span></span></span><span class="window"></span><b>الڨاز</b></button>
+      <button class="box" data-cook="oven"><span class="window"></span><b>الفور</b></button>
+      <button class="box" id="micro" data-cook="micro"><span class="window"></span><span class="keys">●●<br>●●<br>●●</span><b>ميكروويف</b></button>
+    </div>
+  </div>
+  <div id="closeup">
+    <header><span id="title"></span><button id="back">رجوع للكوجينة</button></header>
+    <div id="cabinet"><div id="inside"></div><div class="door a"></div><div class="door b"></div></div>
+  </div>
+</div>
+<div id="table"><div id="top"></div></div>
+<script>
+const demo = {
+  fridge: ["طماطم","فلفل","دجاج","عظم","جبن","حليب","سفنارية","تن","قارص","مرقاز"],
+  cupboard: ["بصل","ثوم","مقرونة","كسكسي","روز","خبز","هريسة","كمون"],
+  icons: {"طماطم":"🍅","فلفل":"🫑","دجاج":"🍗","عظم":"🥚","جبن":"🧀","حليب":"🥛","بصل":"🧅","ثوم":"🧄","مقرونة":"🍝"},
+  selected: [], dark: false
+};
+const app = window.Android;
+const data = app ? JSON.parse(app.data()) : demo;
+const selected = new Set(data.selected);
+const $ = id => document.getElementById(id);
+const icon = name => data.icons[name] || "🫙";
+if (data.dark) document.body.classList.add("dark");
+
+function toggle(name) {
+  selected.has(name) ? selected.delete(name) : selected.add(name);
+  if (app) app.toggle(name);
+  document.querySelectorAll(".item").forEach(b => b.classList.toggle("on", selected.has(b.dataset.name)));
+  drawTable();
+}
+function drawTable() {
+  $("top").replaceChildren();
+  if (!selected.size) {
+    const p = document.createElement("p");
+    p.textContent = "الطاولة فارغة";
+    $("top").append(p);
+  }
+  selected.forEach(name => {
+    const b = document.createElement("button");
+    b.textContent = data.icons[name] || name;
+    if (!data.icons[name]) b.className = "word";
+    b.setAttribute("aria-label", name);
+    b.onclick = () => toggle(name);
+    $("top").append(b);
+  });
+}
+function open(kind) {
+  const inside = $("inside");
+  inside.replaceChildren();
+  const list = data[kind];
+  for (let i = 0; i < list.length; i += 4) {
+    const shelf = document.createElement("div");
+    shelf.className = "shelf";
+    list.slice(i, i + 4).forEach(name => {
+      const b = document.createElement("button");
+      b.className = "item" + (selected.has(name) ? " on" : "");
+      b.dataset.name = name;
+      const s = document.createElement("span");
+      s.textContent = icon(name);
+      b.append(s, name);
+      b.onclick = () => toggle(name);
+      shelf.append(b);
+    });
+    inside.append(shelf);
+  }
+  $("title").textContent = kind === "fridge" ? "الثلاجة" : "الخزانة";
+  $("cabinet").className = kind === "fridge" ? "" : "wood";
+  $("room").style.visibility = "hidden";
+  $("closeup").classList.add("on");
+  setTimeout(() => $("cabinet").classList.add("open"), 120);
+}
+$("fridge").onclick = () => open("fridge");
+$("cupboard").onclick = () => open("cupboard");
+$("back").onclick = () => {
+  $("closeup").classList.remove("on");
+  $("room").style.visibility = "";
+};
+document.querySelectorAll("[data-cook]").forEach(b => b.onclick = () => app && app.cook(b.dataset.cook));
+drawTable();
+</script>
+</body>
+</html>
