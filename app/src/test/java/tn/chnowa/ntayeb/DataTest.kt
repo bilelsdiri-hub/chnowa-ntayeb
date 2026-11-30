@@ -28,6 +28,11 @@ class DataTest {
         assertEquals(all.sorted(), (fridgeItems + cupboardItems).sorted())
     }
 
+    @Test fun onlyColdFoodGoesInTheFridge() {
+        listOf("دجاج", "حليب", "زبدة").forEach { assertTrue(it, it in fridgeItems) }
+        listOf("مقرونة", "بصل", "بطاطا", "تن", "كمون").forEach { assertTrue(it, it in cupboardItems) }
+    }
+
     @Test fun everyApplianceHasRecipes() {
         listOf("stove", "oven", "micro").forEach { kind ->
             assertTrue(kind, recipes.any { applianceOf(it) == kind })

@@ -335,8 +335,12 @@ fun applianceOf(recipe: Recipe): String = when (recipe.name) {
     else -> "stove"
 }
 
-private val cupboardExtras = listOf("بصل", "ثوم", "بطاطا")
-private val cupboardCategories = categories.takeLast(2)
+/** في الثلاجة كان الحاجات اللي لازمها البرودة. */
+val fridgeItems = listOf(
+    "طماطم", "فلفل", "قرع أخضر", "سفنارية", "فقوس", "جلبانة", "معدنوس", "بادنجان", "سبانخ", "شمبنيون", "حبق", "نعناع",
+    "قارص", "أفوكادو",
+    "دجاج", "لحم علوش", "لحم مفروم", "مرقاز", "حوت", "قمبري",
+    "عظم", "جبن", "ياغرت", "حليب", "زبدة",
+)
 
-val cupboardItems = cupboardExtras + cupboardCategories.flatMap { it.ingredients }
-val fridgeItems = categories.dropLast(2).flatMap { it.ingredients } - cupboardExtras.toSet()
+val cupboardItems = categories.flatMap { it.ingredients } - fridgeItems.toSet()

@@ -125,6 +125,12 @@ function open(kind) {
   const inside = $("inside");
   inside.replaceChildren();
   const list = data[kind];
+  if (!list.length) {
+    const p = document.createElement("p");
+    p.textContent = "فارغة. امشي للمارشي واشري.";
+    p.style.cssText = "text-align:center;padding:30px;color:#3a2a1c";
+    inside.append(p);
+  }
   for (let i = 0; i < list.length; i += 4) {
     const shelf = document.createElement("div");
     shelf.className = "shelf";
